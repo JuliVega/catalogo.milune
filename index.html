@@ -778,15 +778,23 @@ document.addEventListener('keydown', (e)=>{
   if(e.key === 'ArrowRight') siguiente();
   if(e.key === 'ArrowLeft') anterior();
 });
-// Deslizar con el dedo en el celular para pasar de foto
-let toqueX = null;
-lightbox.addEventListener('touchstart', (e)=>{ toqueX = e.touches[0].clientX; }, {passive:true});
-lightbox.addEventListener('touchend', (e)=>{
+// Deslizar con el dedo para pasar de foto: solo sobre la imagen, con un gesto horizontal claro y rapido
+// (asi el scroll normal de la ficha nunca cambia el producto)
+let toqueX = null, toqueY = null, toqueT = 0;
+const zonaImagen = document.querySelector('.lb-imagen');
+zonaImagen.addEventListener('touchstart', (e)=>{
+  if(e.touches.length !== 1){ toqueX = null; return; }
+  toqueX = e.touches[0].clientX; toqueY = e.touches[0].clientY; toqueT = Date.now();
+}, {passive:true});
+zonaImagen.addEventListener('touchend', (e)=>{
   if(toqueX === null) return;
   const dx = e.changedTouches[0].clientX - toqueX;
+  const dy = e.changedTouches[0].clientY - toqueY;
+  const rapido = (Date.now() - toqueT) < 600;
   toqueX = null;
-  if(Math.abs(dx) > 60){ dx < 0 ? siguiente() : anterior(); }
+  if(rapido && Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2.5){ dx < 0 ? siguiente() : anterior(); }
 }, {passive:true});
+zonaImagen.addEventListener('touchcancel', ()=>{ toqueX = null; }, {passive:true});
 
 /* MENU */
 const menuToggle = document.getElementById('menuToggle');
