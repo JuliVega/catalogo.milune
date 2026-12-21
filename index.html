@@ -574,6 +574,17 @@
   .wa-menu a:hover{background:rgba(175,137,149,0.18);}
   .wa-menu a::before{content:''; width:9px; height:9px; border-radius:50%; background:#25D366; flex:none;}
   @media (max-width:768px){ .wa-flotante{right:14px; bottom:14px;} .wa-btn{width:54px; height:54px;} }
+
+  /* ===== ETIQUETA EN LIQUIDACIÓN ===== */
+  .card{position:relative;}
+  .etiqueta-liq{
+    position:absolute; top:16px; right:16px; z-index:6; pointer-events:none;
+    background:linear-gradient(180deg,#1E1B18,#100E0C); color:#EBCB78;
+    border:1px solid #C9A24D; border-radius:999px; padding:5px 11px;
+    font-size:10px; font-weight:600; letter-spacing:1.1px; line-height:1; white-space:nowrap;
+    box-shadow:0 3px 8px rgba(0,0,0,0.35);
+  }
+  @media (max-width:768px){ .etiqueta-liq{top:12px; right:12px; font-size:8.5px; padding:4px 8px; letter-spacing:.8px;} }
 </style>
 </head>
 <body>
@@ -615,15 +626,15 @@
 <div class="especiales" id="especiales">
   <section class="especial esp-navidad" id="navidad" style="display:none">
     <div class="especial-caja">
-      <h2 class="especial-titulo">BOMBACHAS ROSAS PARA REGALAR EN NAVIDAD!!</h2>
-      <p class="especial-sub">Cola less y vedetinas de algodón color rosa, por unidad.</p>
+      <h2 class="especial-titulo">BOMBACHAS ROSAS PARA NAVIDAD!!</h2>
+      <p class="especial-sub">Cola less y vedetina de algodón en rosa, por unidad.</p>
       <div class="especial-linea" aria-hidden="true"></div>
       <div class="grid grid-esp grid-navidad"></div>
     </div>
   </section>
   <section class="especial esp-fin" id="liquidacion" style="display:none">
     <div class="especial-caja">
-      <h2 class="especial-titulo">LIQUIDACIÓN DE FIN DE AÑO!!</h2>
+      <h2 class="especial-titulo">LIQUIDACIÓN FIN DE AÑO!!</h2>
       <p class="especial-sub" id="liqSub"></p>
       <div class="especial-linea" aria-hidden="true"></div>
       <div class="grid grid-esp grid-fin"></div>
@@ -765,6 +776,13 @@ function sinStockDisponible(p){
   return p.a_pedido || !p.variantes || !p.variantes.length || p.variantes.every(v => !(v.stock > 0));
 }
 
+// Liquidación: conjuntos con stock que salen hasta $15.000 incluido
+const TOPE_LIQUIDACION = 15000;
+function esConjunto(p){ return /^conjunto/i.test(p.nombre || '') || /^conjunto/i.test(p.descripcion || ''); }
+function esLiquidacion(p){
+  return p.precio !== null && p.precio !== undefined && p.precio <= TOPE_LIQUIDACION && !sinStockDisponible(p) && esConjunto(p);
+}
+
 // Texto de busqueda de cada producto (sin tildes, en minusculas)
 productos.forEach(p=>{
   p._busq = normalizar([
@@ -774,16 +792,13 @@ productos.forEach(p=>{
   ].filter(x=>x!==null && x!==undefined && x!=='').join(' '));
 });
 
-function indiceSlide(p){
-  return slides.findIndex(s => s.cod === p.cod && s.categoria === p.categoria && s.imagen === p.imagenes[0]);
-}
-
-function crearTarjeta(p, extra){
+function crearTarjeta(p, extra, lista){
   const div = document.createElement('div');
   div.className = 'card' + (extra ? ' ' + extra : '');
   const etiquetaBoton = sinStockDisponible(p) ? 'Encargar' : 'Comprar';
   div.innerHTML = `
     <div class="guirnalda" aria-hidden="true"></div>
+    ${esLiquidacion(p) ? '<span class="etiqueta-liq">EN LIQUIDACIÓN</span>' : ''}
     <div class="foto">
       <img src="img/${esc(p.imagenes[0])}" alt="${esc(p.nombre)}" loading="lazy" onload="this.classList.add('cargada')" onerror="this.classList.add('cargada')">
     </div>
@@ -793,16 +808,17 @@ function crearTarjeta(p, extra){
       <button type="button" class="btn-comprar-card${etiquetaBoton === 'Encargar' ? ' encargar' : ''}">${etiquetaBoton}</button>
     </div>
   `;
-  const idx = indiceSlide(p);
-  div.addEventListener('click', ()=> abrirLightbox(idx));
+  div.addEventListener('click', ()=> abrirLightbox(p, lista));
   return div;
 }
 
 const gridComodos = document.getElementById('grid-comodos');
 const gridEncaje = document.getElementById('grid-encaje');
 const gridBombachas = document.getElementById('grid-bombachas');
+const listaPorCategoria = {};
+categorias.forEach(c => { listaPorCategoria[c] = productos.filter(p => p.categoria === c); });
 productos.forEach(p=>{
-  const tarjeta = crearTarjeta(p);
+  const tarjeta = crearTarjeta(p, '', listaPorCategoria[p.categoria]);
   if(p.categoria === 'comodos') gridComodos.appendChild(tarjeta);
   if(p.categoria === 'encaje') gridEncaje.appendChild(tarjeta);
   if(p.categoria === 'bombachas') gridBombachas.appendChild(tarjeta);
@@ -811,22 +827,23 @@ productos.forEach(p=>{
 /* SECCIONES ESPECIALES (debajo del buscador) */
 const especiales = document.getElementById('especiales');
 const COD_NAVIDAD = [100, 220];
-const TOPE_LIQUIDACION = 15000;
-function esConjunto(p){ return /^conjunto/i.test(p.nombre || '') || /^conjunto/i.test(p.descripcion || ''); }
 function llenarEspecial(idSeccion, lista, clase){
   const sec = document.getElementById(idSeccion);
   const grilla = sec.querySelector('.grid');
   grilla.innerHTML = '';
-  lista.forEach(p => grilla.appendChild(crearTarjeta(p, clase)));
+  lista.forEach(p => grilla.appendChild(crearTarjeta(p, clase, lista)));
   sec.style.display = lista.length ? '' : 'none';
 }
 llenarEspecial('navidad', COD_NAVIDAD.map(c => productos.find(p => p.cod === c)).filter(Boolean), 'card-navidad');
 // Liquidación: todos los conjuntos con stock que salen hasta $15.000 incluido, del más barato al más caro
 llenarEspecial('liquidacion',
-  productos.filter(p => p.precio !== null && p.precio <= TOPE_LIQUIDACION && !sinStockDisponible(p) && esConjunto(p))
+  productos.filter(esLiquidacion)
            .sort((a,b) => a.precio - b.precio),
   'card-fin');
-document.getElementById('liqSub').textContent = `Conjuntos hasta ${formatoPrecio(TOPE_LIQUIDACION)}, mientras haya stock.`;
+const listaLiq = productos.filter(esLiquidacion);
+if(listaLiq.length){
+  document.getElementById('liqSub').textContent = `Conjuntos desde ${formatoPrecio(Math.min(...listaLiq.map(p => p.precio)))} hasta agotar stock.`;
+}
 
 /* VISOR DE PRODUCTO */
 const lightbox = document.getElementById('lightbox');
@@ -836,6 +853,12 @@ const lbPrecio = document.getElementById('lbPrecio');
 const lbDesc = document.getElementById('lbDesc');
 const lbVariantes = document.getElementById('lbVariantes');
 let indiceActual = 0;
+let slidesActuales = slides; // lista de la sección desde donde se abrió el producto
+function slidesDeLista(lista){
+  const r = [];
+  lista.forEach(p => p.imagenes.forEach(img => r.push({...p, imagen:img})));
+  return r;
+}
 const TEL_MARIANA = '5492364457857';
 const TEL_MACARENA = '5492352550414';
 function fraseStock(stock){
@@ -870,7 +893,7 @@ function linkEncargar(s){
   return `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
 }
 function renderSlide(i){
-  const s = slides[i];
+  const s = slidesActuales[i];
   history.replaceState(null, '', '?cod=' + encodeURIComponent(s.cod));
   lbImg.src = 'img/' + s.imagen;
   lbImg.alt = s.nombre;
@@ -892,7 +915,9 @@ function renderSlide(i){
     lbVariantes.innerHTML = html;
   }
 }
-function abrirLightbox(i){
+function abrirLightbox(p, lista){
+  slidesActuales = lista ? slidesDeLista(lista) : slides;
+  const i = slidesActuales.findIndex(s => s.cod === p.cod && s.categoria === p.categoria && s.imagen === p.imagenes[0]);
   if(i < 0) return;
   indiceActual = i;
   renderSlide(indiceActual);
@@ -905,11 +930,11 @@ function cerrarLightbox(){
   history.replaceState(null, '', location.pathname);
 }
 function siguiente(){
-  indiceActual = (indiceActual + 1) % slides.length;
+  indiceActual = (indiceActual + 1) % slidesActuales.length;
   renderSlide(indiceActual);
 }
 function anterior(){
-  indiceActual = (indiceActual - 1 + slides.length) % slides.length;
+  indiceActual = (indiceActual - 1 + slidesActuales.length) % slidesActuales.length;
   renderSlide(indiceActual);
 }
 document.getElementById('lbCerrar').addEventListener('click', cerrarLightbox);
@@ -980,7 +1005,7 @@ function buscar(){
     .filter(p => palabras.every(w => p._busq.includes(w)))
     .sort((a,b) => puntaje(b,q) - puntaje(a,q));
   gridResultados.innerHTML = '';
-  hits.forEach(p => gridResultados.appendChild(crearTarjeta(p)));
+  hits.forEach(p => gridResultados.appendChild(crearTarjeta(p, '', hits)));
   resultadosTitulo.textContent = hits.length
     ? `${hits.length} ${hits.length === 1 ? 'resultado' : 'resultados'} para “${textoOriginal}”`
     : `Sin resultados para “${textoOriginal}”`;
@@ -1054,8 +1079,8 @@ buscadorLimpiar.addEventListener('click', ()=>{
 const parametrosURL = new URLSearchParams(location.search);
 const codInicial = parametrosURL.get('cod');
 if(codInicial){
-  const idxInicial = slides.findIndex(s => String(s.cod) === codInicial);
-  if(idxInicial !== -1) abrirLightbox(idxInicial);
+  const pInicial = productos.find(p => String(p.cod) === codInicial);
+  if(pInicial) abrirLightbox(pInicial, listaPorCategoria[pInicial.categoria]);
 }
 </script>
 <div class="wa-flotante" id="waFlotante">
